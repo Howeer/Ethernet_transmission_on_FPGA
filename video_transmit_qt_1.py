@@ -35,6 +35,9 @@ class VideoThread(QThread):
         self.packet_queue = queue.Queue(maxsize=500)  # 减小队列大小
         self.packets_per_frame = 480
 
+        # 帧头定义
+        self.frame_header = b'\xf0\x5a\xa5\x0f'  # 4字节帧头
+
         # 人脸检测
         self.face_cascade = None
         try:
@@ -79,6 +82,7 @@ class VideoThread(QThread):
             'frames_completed': 0,
             'current_faces': 0,  # 当前帧人脸数
             'packet_errors': 0,
+            'frame_sync_errors': 0,  # 帧同步错误计数
             'start_time': time.time(),
             'fps': 0
         }
@@ -93,6 +97,10 @@ class VideoThread(QThread):
 
         # 上一次发送的人脸数，用于避免重复发送
         self.last_sent_face_count = -1
+
+        # 帧同步状态
+        self.frame_sync = False
+        self.frame_start_time = None
 
     def setup_socket(self):
         """设置socket"""
@@ -199,6 +207,24 @@ class VideoThread(QThread):
             return "00"  # 超出范围返回00
         return self.digit_codes[count]
 
+    def check_frame_header(self, data):
+        """检查数据包是否包含帧头"""
+        return data[:4] == self.frame_header
+
+    def process_frame_packet(self, data, row_index):
+        """处理帧数据包，处理帧头"""
+        # 如果是第一行且包含帧头，跳过帧头部分
+        if row_index == 0 and self.check_frame_header(data):
+            # 跳过前4字节的帧头，使用剩余的数据
+            image_data = data[4:]
+            # 确保数据长度正确
+            if len(image_data) == 1276:
+                # 补足缺少的4个字节（用0填充）
+                image_data = image_data + b'\x00\x00\x00\x00'
+            return image_data
+        else:
+            return data
+
     def run(self):
         """主线程循环 - 简化版本"""
         if not self.setup_socket():
@@ -213,14 +239,32 @@ class VideoThread(QThread):
 
         packets_in_frame = 0
         current_row = 0
+        self.frame_sync = False
+        self.frame_start_time = time.time()
 
         while self.running:
             try:
                 # 处理数据包
                 data = self.packet_queue.get(timeout=0.01)
 
+                # 检查帧同步
+                if packets_in_frame == 0:
+                    # 检查是否是帧头
+                    if self.check_frame_header(data):
+                        self.frame_sync = True
+                        self.frame_start_time = time.time()
+                    else:
+                        # 帧同步错误，重置帧状态
+                        packets_in_frame = 0
+                        current_row = 0
+                        self.stats['frame_sync_errors'] += 1
+                        continue
+
+                # 处理帧数据包
+                processed_data = self.process_frame_packet(data, packets_in_frame)
+
                 # 转换颜色并写入帧缓冲区
-                rgb_array = self.rgb565_to_rgb888(data)
+                rgb_array = self.rgb565_to_rgb888(processed_data)
                 if rgb_array is not None and current_row < self.height:
                     self.frame_buffer[current_row] = rgb_array
                     packets_in_frame += 1
@@ -277,9 +321,15 @@ class VideoThread(QThread):
                     self.stats['frames_completed'] += 1
                     packets_in_frame = 0
                     current_row = 0
+                    self.frame_sync = False
 
             except queue.Empty:
                 # 检查帧超时
+                if packets_in_frame > 0 and time.time() - self.frame_start_time > 0.5:  # 0.5秒超时
+                    packets_in_frame = 0
+                    current_row = 0
+                    self.frame_sync = False
+                    self.stats['frame_sync_errors'] += 1
                 continue
             except Exception as e:
                 self.log_message_signal.emit(f"处理数据包时出错: {e}")
@@ -445,6 +495,7 @@ class MainWindow(QMainWindow):
         self.frames_label = QLabel("帧数: 0")
         self.faces_label = QLabel("当前人脸: 0")  # 修改为当前人脸
         self.fps_label = QLabel("FPS: 0")
+        self.sync_label = QLabel("同步: 正常")
 
         # 设置标签字体大小
         font = QFont()
@@ -453,11 +504,13 @@ class MainWindow(QMainWindow):
         self.frames_label.setFont(font)
         self.faces_label.setFont(font)
         self.fps_label.setFont(font)
+        self.sync_label.setFont(font)
 
         stats_layout.addWidget(self.packets_label)
         stats_layout.addWidget(self.frames_label)
         stats_layout.addWidget(self.faces_label)
         stats_layout.addWidget(self.fps_label)
+        stats_layout.addWidget(self.sync_label)
         stats_layout.addStretch()
 
         # 添加到左侧布局
@@ -621,6 +674,14 @@ class MainWindow(QMainWindow):
         self.frames_label.setText(f"帧数: {stats['frames_completed']}")
         self.faces_label.setText(f"当前人脸: {stats['current_faces']}")  # 显示当前帧人脸数
         self.fps_label.setText(f"FPS: {stats['fps']}")
+
+        # 更新同步状态
+        if stats.get('frame_sync_errors', 0) > 0:
+            self.sync_label.setText(f"同步: {stats['frame_sync_errors']}错误")
+            self.sync_label.setStyleSheet("color: red;")
+        else:
+            self.sync_label.setText("同步: 正常")
+            self.sync_label.setStyleSheet("color: green;")
 
     def log_message(self, message):
         """记录日志消息"""
