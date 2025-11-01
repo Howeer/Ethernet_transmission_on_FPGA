@@ -20,6 +20,7 @@ class VideoThread(QThread):
     update_frame_signal = pyqtSignal(np.ndarray, np.ndarray)  # 原始帧，检测帧
     update_stats_signal = pyqtSignal(dict)  # 统计信息
     log_message_signal = pyqtSignal(str)  # 日志消息
+    send_face_count_signal = pyqtSignal(int)  # 发送人脸数量信号
 
     def __init__(self):
         super().__init__()
@@ -52,9 +53,25 @@ class VideoThread(QThread):
         # 人脸检测状态寄存器 - 类似时钟上升沿更新
         self.current_faces_count = 0  # 当前显示的人脸数
         self.new_faces_count = 0  # 新检测到的人脸数
+        self.current_faces_positions = []  # 当前显示的人脸位置
+        self.new_faces_positions = []  # 新检测到的人脸位置
         self.detection_ready = False  # 检测完成标志
         self.detection_frame_count = 0
         self.detection_interval = 10  # 每10帧检测一次
+
+        # 数字驱动代码映射
+        self.digit_codes = {
+            0: "C0",
+            1: "F9",
+            2: "A4",
+            3: "B0",
+            4: "99",
+            5: "92",
+            6: "82",
+            7: "F8",
+            8: "80",
+            9: "90"
+        }
 
         # 统计信息
         self.stats = {
@@ -73,6 +90,9 @@ class VideoThread(QThread):
         # 帧计时
         self.last_frame_time = time.time()
         self.frame_count = 0
+
+        # 上一次发送的人脸数，用于避免重复发送
+        self.last_sent_face_count = -1
 
     def setup_socket(self):
         """设置socket"""
@@ -165,9 +185,19 @@ class VideoThread(QThread):
         for face in faces:
             if len(face) == 4:
                 x, y, w, h = face
+                # 绘制人脸矩形框
                 cv2.rectangle(frame, (x, y), (x + w, y + h), (0, 255, 0), 2)
+                # 添加标签
+                cv2.putText(frame, 'Face', (x, y - 10),
+                            cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 255, 0), 1)
 
         return frame
+
+    def get_digit_code(self, count):
+        """获取数字对应的驱动代码"""
+        if count < 0 or count > 9:
+            return "00"  # 超出范围返回00
+        return self.digit_codes[count]
 
     def run(self):
         """主线程循环 - 简化版本"""
@@ -218,20 +248,23 @@ class VideoThread(QThread):
                         # 执行人脸检测
                         faces_detected = self.detect_faces(self.detection_frame)
                         self.new_faces_count = len(faces_detected)
+                        self.new_faces_positions = faces_detected
                         self.detection_ready = True
                         self.detection_frame_count = 0
 
                     # 如果检测完成，更新显示的人脸数
                     if self.detection_ready:
+                        # 只在人脸数变化时发送信号
+                        if self.new_faces_count != self.last_sent_face_count:
+                            self.send_face_count_signal.emit(self.new_faces_count)
+                            self.last_sent_face_count = self.new_faces_count
+
                         self.current_faces_count = self.new_faces_count
+                        self.current_faces_positions = self.new_faces_positions
                         self.detection_ready = False
 
-                    # 绘制人脸框 - 总是使用当前显示的人脸数
-                    # 注意：这里我们只是绘制，但实际检测结果只在检测间隔时更新
-                    if self.current_faces_count > 0:
-                        # 为了绘制，我们需要知道人脸位置，但这里简化处理
-                        # 在实际应用中，你可能需要保存上一次检测到的人脸位置
-                        pass
+                    # 绘制人脸框 - 总是使用当前显示的人脸位置
+                    self.detection_frame = self.draw_faces(self.detection_frame, self.current_faces_positions)
 
                     # 更新统计信息
                     self.stats['current_faces'] = self.current_faces_count
@@ -294,6 +327,17 @@ class UDPClient:
             # 转换为字节并发送
             data = binascii.unhexlify(hex_string)
             self.socket.sendto(data, (self.target_host, self.target_port))
+            return True
+        except Exception as e:
+            return False
+
+    def send_bytes(self, data_bytes):
+        """直接发送字节数据"""
+        if not self.connected or self.socket is None:
+            return False
+
+        try:
+            self.socket.sendto(data_bytes, (self.target_host, self.target_port))
             return True
         except Exception as e:
             return False
@@ -475,6 +519,7 @@ class MainWindow(QMainWindow):
             self.video_thread.update_frame_signal.connect(self.update_video_frames)
             self.video_thread.update_stats_signal.connect(self.update_stats)
             self.video_thread.log_message_signal.connect(self.log_message)
+            self.video_thread.send_face_count_signal.connect(self.send_face_count)
 
             self.video_thread.start()
 
@@ -515,6 +560,22 @@ class MainWindow(QMainWindow):
             self.hex_input.clear()
         else:
             self.log_message("发送失败 - 请检查Hex格式")
+
+    def send_face_count(self, face_count):
+        """根据人脸数量发送驱动指令"""
+        if not self.udp_client.connected:
+            return
+
+        # 获取数字对应的驱动代码
+        digit_code = self.video_thread.get_digit_code(face_count)
+
+        # 构造指令：00 00 + 数字驱动代码
+        hex_string = f"00 00 {digit_code}"
+
+        if self.udp_client.send_hex_data(hex_string):
+            self.log_message(f"检测到 {face_count} 个人脸，已发送指令: {hex_string}")
+        else:
+            self.log_message(f"发送人脸计数指令失败: {hex_string}")
 
     def update_video_frames(self, original_frame, detection_frame):
         """更新视频帧 - 保持640x480比例"""
