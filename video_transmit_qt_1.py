@@ -10,7 +10,7 @@ from collections import deque
 from datetime import datetime
 from PyQt5.QtWidgets import (QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
                              QLabel, QPushButton, QTextEdit, QGroupBox, QLineEdit,
-                             QMessageBox)
+                             QMessageBox, QSizePolicy)
 from PyQt5.QtCore import Qt, QTimer, pyqtSignal, QThread
 from PyQt5.QtGui import QImage, QPixmap, QFont
 
@@ -48,13 +48,13 @@ class VideoThread(QThread):
             self.log_message_signal.emit(f"加载人脸检测模型出错: {e}")
 
         self.face_detection_enabled = True
-        self.faces_detected = []
+        self.current_faces_count = 0  # 当前帧人脸数
 
         # 统计信息
         self.stats = {
             'packets_received': 0,
             'frames_completed': 0,
-            'faces_detected': 0,
+            'current_faces': 0,  # 当前帧人脸数
             'packet_errors': 0,
             'start_time': time.time(),
             'fps': 0
@@ -138,7 +138,7 @@ class VideoThread(QThread):
         try:
             # 降低检测频率
             if self.frame_count % 5 != 0:  # 每5帧检测一次
-                return self.faces_detected
+                return []
 
             gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
             faces = self.face_cascade.detectMultiScale(
@@ -209,9 +209,11 @@ class VideoThread(QThread):
                     self.detection_frame = self.frame_buffer.copy()
 
                     # 人脸检测
-                    self.faces_detected = self.detect_faces(self.detection_frame)
-                    self.stats['faces_detected'] += len(self.faces_detected)
-                    self.detection_frame = self.draw_faces(self.detection_frame, self.faces_detected)
+                    faces_detected = self.detect_faces(self.detection_frame)
+                    self.detection_frame = self.draw_faces(self.detection_frame, faces_detected)
+
+                    # 更新当前帧人脸数
+                    self.stats['current_faces'] = len(faces_detected)
 
                     # 发射信号更新界面
                     self.update_frame_signal.emit(self.frame_buffer, self.detection_frame)
@@ -300,39 +302,48 @@ class MainWindow(QMainWindow):
     def init_ui(self):
         """初始化UI"""
         self.setWindowTitle("UDP视频传输系统")
-        self.setGeometry(100, 100, 1400, 800)
+        self.setGeometry(50, 50, 1600, 900)  # 增大窗口尺寸
 
         # 中央窗口
         central_widget = QWidget()
         self.setCentralWidget(central_widget)
 
-        # 主布局
+        # 主布局 - 使用5:1的比例分配空间
         main_layout = QHBoxLayout(central_widget)
+        main_layout.setSpacing(10)
 
-        # 左侧：视频显示区域
+        # 左侧：视频显示区域 (5/6的空间)
         left_widget = QWidget()
+        left_widget.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
         left_layout = QVBoxLayout(left_widget)
+        left_layout.setSpacing(10)
 
-        # 视频显示区域
+        # 视频显示区域 - 使用3/4的空间
         video_group = QGroupBox("视频显示")
+        video_group.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
         video_layout = QHBoxLayout(video_group)
+        video_layout.setSpacing(10)
 
         # 原始视频
         original_group = QGroupBox("原始视频")
+        original_group.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
         original_layout = QVBoxLayout(original_group)
         self.original_label = QLabel()
         self.original_label.setAlignment(Qt.AlignCenter)
-        self.original_label.setMinimumSize(320, 240)  # 减小初始大小
+        self.original_label.setMinimumSize(640, 480)
+        self.original_label.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
         self.original_label.setStyleSheet("border: 1px solid gray; background-color: black;")
         self.original_label.setText("等待视频流...")
         original_layout.addWidget(self.original_label)
 
         # 识别视频
         detection_group = QGroupBox("人脸检测")
+        detection_group.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
         detection_layout = QVBoxLayout(detection_group)
         self.detection_label = QLabel()
         self.detection_label.setAlignment(Qt.AlignCenter)
-        self.detection_label.setMinimumSize(320, 240)  # 减小初始大小
+        self.detection_label.setMinimumSize(640, 480)
+        self.detection_label.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
         self.detection_label.setStyleSheet("border: 1px solid gray; background-color: black;")
         self.detection_label.setText("等待视频流...")
         detection_layout.addWidget(self.detection_label)
@@ -340,8 +351,9 @@ class MainWindow(QMainWindow):
         video_layout.addWidget(original_group)
         video_layout.addWidget(detection_group)
 
-        # 控制按钮区域
+        # 控制按钮区域 - 使用1/8的空间
         control_group = QGroupBox("控制面板")
+        control_group.setMaximumHeight(80)
         control_layout = QHBoxLayout(control_group)
 
         self.start_button = QPushButton("开始接收")
@@ -355,14 +367,23 @@ class MainWindow(QMainWindow):
         control_layout.addWidget(self.stop_button)
         control_layout.addStretch()
 
-        # 统计信息
+        # 统计信息 - 使用1/8的空间
         stats_group = QGroupBox("统计信息")
+        stats_group.setMaximumHeight(80)
         stats_layout = QHBoxLayout(stats_group)
 
         self.packets_label = QLabel("数据包: 0")
         self.frames_label = QLabel("帧数: 0")
-        self.faces_label = QLabel("人脸: 0")
+        self.faces_label = QLabel("当前人脸: 0")  # 修改为当前人脸
         self.fps_label = QLabel("FPS: 0")
+
+        # 设置标签字体大小
+        font = QFont()
+        font.setPointSize(10)
+        self.packets_label.setFont(font)
+        self.frames_label.setFont(font)
+        self.faces_label.setFont(font)
+        self.fps_label.setFont(font)
 
         stats_layout.addWidget(self.packets_label)
         stats_layout.addWidget(self.frames_label)
@@ -371,23 +392,27 @@ class MainWindow(QMainWindow):
         stats_layout.addStretch()
 
         # 添加到左侧布局
-        left_layout.addWidget(video_group)
-        left_layout.addWidget(control_group)
-        left_layout.addWidget(stats_group)
+        left_layout.addWidget(video_group, 4)  # 4/5的空间给视频
+        left_layout.addWidget(control_group, 1)  # 1/10的空间给控制
+        left_layout.addWidget(stats_group, 1)  # 1/10的空间给统计
 
-        # 右侧：发送区域
+        # 右侧：发送区域 (1/6的空间)
         right_widget = QWidget()
+        right_widget.setMaximumWidth(400)  # 限制右侧宽度
+        right_widget.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Expanding)
         right_layout = QVBoxLayout(right_widget)
+        right_layout.setSpacing(10)
 
-        # 发送设置
+        # 发送设置 - 使用1/3的空间
         send_group = QGroupBox("UDP数据发送")
+        send_group.setMaximumHeight(300)
         send_layout = QVBoxLayout(send_group)
 
         # 发送区域
         send_data_layout = QVBoxLayout()
 
         self.hex_input = QTextEdit()
-        self.hex_input.setMaximumHeight(100)
+        self.hex_input.setMaximumHeight(120)
         self.hex_input.setPlaceholderText("输入十六进制数据 (例如: 01 02 AB CD)")
 
         self.send_button = QPushButton("发送数据")
@@ -400,12 +425,12 @@ class MainWindow(QMainWindow):
         # 添加到发送组
         send_layout.addLayout(send_data_layout)
 
-        # 日志区域
+        # 日志区域 - 使用2/3的空间
         log_group = QGroupBox("系统日志")
+        log_group.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
         log_layout = QVBoxLayout(log_group)
 
         self.log_text = QTextEdit()
-        self.log_text.setMaximumHeight(200)
         self.log_text.setReadOnly(True)
 
         log_layout.addWidget(self.log_text)
@@ -414,8 +439,8 @@ class MainWindow(QMainWindow):
         right_layout.addWidget(send_group)
         right_layout.addWidget(log_group)
 
-        # 添加到主布局
-        main_layout.addWidget(left_widget, 2)
+        # 添加到主布局 - 使用5:1的比例
+        main_layout.addWidget(left_widget, 5)
         main_layout.addWidget(right_widget, 1)
 
     def start_video(self):
@@ -499,7 +524,7 @@ class MainWindow(QMainWindow):
         """更新统计信息"""
         self.packets_label.setText(f"数据包: {stats['packets_received']}")
         self.frames_label.setText(f"帧数: {stats['frames_completed']}")
-        self.faces_label.setText(f"人脸: {stats['faces_detected']}")
+        self.faces_label.setText(f"当前人脸: {stats['current_faces']}")  # 显示当前帧人脸数
         self.fps_label.setText(f"FPS: {stats['fps']}")
 
     def log_message(self, message):
