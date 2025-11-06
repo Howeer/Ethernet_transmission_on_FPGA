@@ -1,0 +1,23 @@
+Location         : C:\Users\WWW\Desktop\lab_ex_1245_successed\UDP_EG4_6.2\prj\UDP_EXAMPLE\UDP_EXAMPLE_Runs\syn_1
+Running with     : Tang Dynasty v6.2.168116
+                   Copyright (c) 2012-2025 Anlogic Inc.
+Top Model        : UDP_Example_Top
+Device           : EG4S20BG256
+Speed            : NA
+
+Timing Mode      : basic
+Setup            : WNS -6451ps  TNS  -547220ps  NUM_FEPS   979
+Hold             : WNS   471ps  TNS        0ps  NUM_FEPS     0
+
+Flow Statistics  :
+--------------------------------------------------------------------------------------------------
+     command     |  #calls  |  wall time  |  cpu time(s)  |  used memory(mb)  |  peak memory(mb)  
+--------------------------------------------------------------------------------------------------
+  optimize_gate  |    1     |  27s(64%)   |    26(63%)    |        478        |        518        
+  optimize_rtl   |    1     |  15s(35%)   |    15(36%)    |        430        |        518        
+  import_device  |    1     |   0s(0%)    |     0(0%)     |        83         |        83         
+    read_adc     |    1     |   0s(0%)    |     0(0%)     |        259        |        259        
+    read_sdc     |    5     |   0s(0%)    |     0(0%)     |        259        |        259        
+--------------------------------------------------------------------------------------------------
+      total      |    9     |     42s     |      41       |        478        |        518        
+--------------------------------------------------------------------------------------------------

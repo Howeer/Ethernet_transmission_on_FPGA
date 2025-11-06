@@ -1,0 +1,95 @@
+-----------------------------------------------------------
+| QoR metrics               |         value               |
+-----------------------------------------------------------
+| Timing                    |                             |
+|     Setup WNS             |        -7148                |
+|     Setup TNS             |      -557083                |
+|     Num of violated S-EP  |          979                |
+|     Hold WNS              |          471                |
+|     Hold TNS              |            0                |
+|     Num of violated H-EP  |            0                |
+-----------------------------------------------------------
+| Utilization               |                             |
+|     #registers            |         5775                |
+|     #luts                 |         5309                |
+|     #lut1                 |           53                |
+|     #lut1(~A)             |           53                |
+|     #slices               |          647                |
+|     slices percentage     |        6.60%                |
+|     #RAMs                 |           42                |
+|     #DSPs                 |            2                |
+|     #f7mux                |        0.00%                |
+|     #MACROs               |           95                |
+|     #insts in MACRO       |          647                |
+-----------------------------------------------------------
+| kept_net                  |                             |
+|     #syn_keep             |          849                |
+|     #keep_hier            |          140                |
+|     #dont_touch           |            0                |
+|     #mark_debug           |            0                |
+|     #max_fanout_keep      |            0                |
+|     #async_reg            |            0                |
+-----------------------------------------------------------
+| Top 10% datanet fanout#   |        31.24                |
+| dff(single fanout)->dff   |          714                |
+| dff(single fanout)->dram  |            0                |
+-----------------------------------------------------------
+| Over-quota path num*      |                             |
+|     video_pl...           |           11                |
+|     Total                 |           11                |
+-----------------------------------------------------------
+| Rent**                    |                             |
+-----------------------------------------------------------
+Note*: Over-quota path shows the over-path-level-threshold path number of each clock.
+       The clock will not be shown if no path is with path level over the threshold.
+       The threshold is defined as worst path_margin / 800ps.
+Note**: Rent shows the rent exponent value of the modules whose rent value exceeds the threshold.
+        Only modules under top are reported, and the threshold is defined as 0.7.
+
+Over-quota Path Details
+-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+              Clock              |  Index  |  Budget(Period)  |  Level(Quota)  |                              Cell Type List                              |        Reason        |  Slack  
+-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+  video_pll_m0/pll_inst.clkc[0]  |    1    |    854(15000)    |      6(2)      |  SEQ,LUT2,LUT5,ADDER,ADDER,ADDER,BUFKEEP,BUFKEEP,LUT5,HIERKEEP,LUT3,EMB  |  large launch delay  |  -6721  
+                                 |    2    |    854(15000)    |      6(2)      |  SEQ,LUT2,LUT5,ADDER,ADDER,ADDER,BUFKEEP,BUFKEEP,LUT5,HIERKEEP,LUT3,EMB  |  large launch delay  |  -6721  
+                                 |    3    |    854(15000)    |      6(2)      |  SEQ,LUT2,LUT5,ADDER,ADDER,ADDER,BUFKEEP,BUFKEEP,LUT5,HIERKEEP,LUT3,SEQ  |  large launch delay  |  -6716  
+                                 |    4    |    854(15000)    |      6(2)      |  SEQ,LUT2,LUT5,ADDER,ADDER,ADDER,BUFKEEP,BUFKEEP,LUT5,HIERKEEP,LUT3,SEQ  |  large launch delay  |  -6716  
+                                 |    5    |    854(15000)    |      6(2)      |  SEQ,LUT2,LUT5,ADDER,ADDER,ADDER,BUFKEEP,BUFKEEP,LUT5,HIERKEEP,LUT3,SEQ  |  large launch delay  |  -6716  
+-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+Note: Table only show top 5 paths for each clock group in default
+
+Logic Level Distribution
+--------------------------------------------------------------------------------------------------------------------------------------------------
+  Clock                               |  Period            |  0     |  1     |  2     |  3     |  4    |  5    |  6    |  7   |  8   |  9  |  10
+--------------------------------------------------------------------------------------------------------------------------------------------------
+  clk_in                              |  20.000ns (50MHz)  |  15    |  2     |  2     |  7     |  0    |  0    |  0    |  0   |  0   |  0  |  0
+  phy1_rgmii_rx_clk                   |  8.000ns (125MHz)  |  518   |  152   |  116   |  44    |  31   |  2    |  0    |  0   |  0   |  0  |  0
+  pll_inst_125M_0                     |  8.000ns (125MHz)  |  323   |  100   |  73    |  140   |  33   |  3    |  4    |  0   |  0   |  0  |  0
+  pll_inst_125M_1                     |  8.000ns (125MHz)  |  1044  |  1199  |  736   |  3624  |  374  |  507  |  508  |  67  |  0   |  0  |  0
+  pll_inst_25M                        |  40.000ns (25MHz)  |  50    |  20    |  14    |  33    |  4    |  15   |  36   |  2   |  0   |  0  |  0
+  t3_sdram/u0_clk/pll_inst.clkc[0]    |  80.000ns (12MHz)  |  0     |  0     |  0     |  0     |  0    |  0    |  0    |  0   |  0   |  0  |  0
+  t3_sdram/u0_clk/pll_inst.clkc[1]    |  8.000ns (125MHz)  |  687   |  613   |  199   |  226   |  87   |  16   |  29   |  2   |  4   |  0  |  0
+  t3_sdram/u0_clk/pll_inst.clkc[2]    |  8.000ns (125MHz)  |  16    |  32    |  0     |  0     |  0    |  0    |  0    |  0   |  0   |  0  |  0
+  u_clk_gen/u_pll_0/pll_inst.clkc[4]  |  8.000ns (125MHz)  |  2     |  0     |  0     |  0     |  0    |  0    |  0    |  0   |  0   |  0  |  0
+  u_pll_50/pll_inst.clkc[0]           |  20.000ns (50MHz)  |  274   |  139   |  321   |  98    |  13   |  20   |  1    |  1   |  1   |  1  |  2
+  u_pll_50/pll_inst.clkc[1]           |  20.000ns (50MHz)  |  40    |  38    |  17    |  8     |  2    |  0    |  0    |  0   |  0   |  0  |  0
+  u_pll_50/pll_inst.clkc[2]           |  4.000ns (250MHz)  |  0     |  0     |  0     |  0     |  0    |  0    |  0    |  0   |  0   |  0  |  0
+  udp_clk_125m                        |  8.000ns (125MHz)  |  0     |  0     |  0     |  0     |  0    |  0    |  0    |  0   |  0   |  0  |  0
+  video_pll_m0/pll_inst.clkc[0]       |  15.000ns (66MHz)  |  320   |  52    |  24    |  35    |  17   |  6    |  52   |  6   |  7   |  0  |  0
+  video_pll_m0/pll_inst.clkc[1]       |  2.999ns (333MHz)  |  39    |  27    |  0     |  0     |  0    |  0    |  0    |  0   |  0   |  0  |  0
+  Total                               |  NA                |  3328  |  2374  |  1502  |  4215  |  561  |  569  |  630  |  78  |  12  |  1  |  2
+--------------------------------------------------------------------------------------------------------------------------------------------------
+Hierarchical Rent Exponent Report
++-------------------------------------------------------------------------------------------+
+|Inst                       |Model                   |Rent     |Cell     |Pin     |Term     |
++-------------------------------------------------------------------------------------------+
+|top                        |UDP_Example_Top         |0.24     |13745    |52046   |36       |
+|  t3_sdram                 |sdram_top_3             |0.49     |3239     |10477   |173      |
+|  u3_udp_ip_protocol_stack |udp_ip_protocol_stack_8 |0.29     |5891     |23269   |50       |
++-------------------------------------------------------------------------------------------+
+Note: Cell represents total number of cells inside module; Pin represents total number of pins
+      which have net connection inside module; Term represents total number of PIs and POs of module.
+      Rent represents the relationship between number of terms and number of cells in module.
+      A module with higher rent corresponds to highly connected logic and strong connectivity with others.
+Report gate stage QoR done.
+
